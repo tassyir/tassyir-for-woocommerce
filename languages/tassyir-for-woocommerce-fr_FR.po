@@ -26,8 +26,8 @@ msgstr ""
 
 #. Description of the plugin
 #: tassyir-for-woocommerce.php
-msgid "Send WooCommerce orders and products to Tassyir, with a cash-on-delivery order form. Every order is queued and retried until Tassyir confirms it."
-msgstr "Envoyez vos commandes et produits WooCommerce à Tassyir, avec un formulaire de commande paiement à la livraison. Chaque commande est mise en file et renvoyée jusqu’à ce que Tassyir la confirme."
+msgid "Cash-on-delivery order form for Algeria with live wilaya and commune delivery fees, and order and product sync with your Tassyir account."
+msgstr "Formulaire de commande paiement à la livraison pour l’Algérie, avec les frais de livraison en direct par wilaya et commune, et synchronisation des commandes et produits avec votre compte Tassyir."
 
 #. Author of the plugin
 #: tassyir-for-woocommerce.php
@@ -643,8 +643,8 @@ msgid "Once connected, this plugin sends to your Tassyir store:"
 msgstr "Une fois connectée, cette extension envoie à votre boutique Tassyir :"
 
 #: includes/Admin/Settings_Page.php:443
-msgid "Orders: every new order, kept in a queue and retried until Tassyir confirms it."
-msgstr "Commandes : chaque nouvelle commande, gardée en file d’attente et renvoyée jusqu’à confirmation par Tassyir."
+msgid "Orders: every new order, kept in a queue and retried for up to 3 days if Tassyir cannot be reached."
+msgstr "Commandes : chaque nouvelle commande, gardée en file d’attente et renvoyée pendant 3 jours au plus si Tassyir est injoignable."
 
 #: includes/Admin/Settings_Page.php:444
 msgid "Products: names, prices, SKUs, variations and product photos, so Tassyir can create them."
@@ -805,8 +805,8 @@ msgid "Tassyir COD form: choose a product (or place the block on a product page)
 msgstr "Formulaire COD Tassyir : choisissez un produit (ou placez le bloc sur une page produit). Le site doit être connecté à Tassyir."
 
 #: tassyir-for-woocommerce.php:39
-msgid "Tassyir for WooCommerce is incomplete (missing vendor files). Please reinstall it from the zip downloaded from your Tassyir dashboard."
-msgstr "Tassyir for WooCommerce est incomplète (fichiers vendor manquants). Réinstallez-la depuis le zip téléchargé dans votre tableau de bord Tassyir."
+msgid "Tassyir for WooCommerce is incomplete (missing vendor files). Please delete it and install it again."
+msgstr "Tassyir for WooCommerce est incomplète (fichiers vendor manquants). Supprimez-la puis installez-la de nouveau."
 
 #: assets/blocks/cod-form/editor.js:28
 msgid "Product ID"

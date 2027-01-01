@@ -169,10 +169,22 @@
     return /^0[567]\d{8}$/.test(normalizePhoneDigits(raw));
   }
 
+  // `bytes` random bytes in hex, or '' in a browser without a secure generator.
+  function randomHex(bytes) {
+    if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return '';
+    var values = window.crypto.getRandomValues(new Uint8Array(bytes));
+    var hex = '';
+    for (var i = 0; i < values.length; i++) hex += ('0' + values[i].toString(16)).slice(-2);
+    return hex;
+  }
+
   function generateSubmissionId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
       return window.crypto.randomUUID();
     }
+    // randomUUID exists only on https pages; getRandomValues on http ones too.
+    var hex = randomHex(16);
+    if (hex) return 'sid-' + hex;
     return 'sid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   }
 
@@ -557,6 +569,9 @@
 
     var state = {
       submissionId: generateSubmissionId(),
+      // Proves that a retry of this submission comes from this browser: without
+      // it the server never gives back an order already created.
+      retryToken: randomHex(32),
       fees: {},
       // codeOns (string) -> town object from the last /towns fetch for the
       // currently selected province, so the delivery-type gate can read the
@@ -2213,6 +2228,7 @@
         townOns: parseInt(el.town.value, 10),
         stopdesk: isStopdeskSelected(),
         submissionId: state.submissionId,
+        retryToken: state.retryToken,
         items: items,
         // Always sent, even as [] — the server enforces required-field
         // coverage for this product against whatever is (or isn't) here.
@@ -2437,6 +2453,7 @@
       // Idempotency key only rotates after a confirmed success — a retry
       // after a failed/interrupted submit must reuse the same submissionId.
       state.submissionId = generateSubmissionId();
+      state.retryToken = randomHex(32);
 
       // The plugin says where to go: WooCommerce's order-received page or
       // the merchant's URL (settings), for an order and for a held submission

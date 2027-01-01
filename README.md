@@ -1,8 +1,8 @@
 # Tassyir for WooCommerce
 
 WordPress plugin that sends WooCommerce orders and products to Tassyir. It only ever calls
-**out** to `api.tassyir.io`, queues every order in Action Scheduler and retries until Tassyir
-confirms it, uploads product photos itself, and sends a heartbeat that Tassyir answers with
+**out** to `api.tassyir.io`, queues every order in Action Scheduler and retries for up to 3
+days until Tassyir confirms it, uploads product photos itself, and sends a heartbeat that Tassyir answers with
 commands.
 
 - API contract: `WOOCOMMERCE_PLUGIN_CONTRACT.md` (Tassyir workspace), sections A–G.

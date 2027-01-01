@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Tassyir for WooCommerce 1.0.2\n"
+"Project-Id-Version: Tassyir for WooCommerce 1.0.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/tassyir-for-woocommerce\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,7 @@ msgstr ""
 
 #. Description of the plugin
 #: tassyir-for-woocommerce.php
-msgid "Send WooCommerce orders and products to Tassyir, with a cash-on-delivery order form. Every order is queued and retried until Tassyir confirms it."
+msgid "Cash-on-delivery order form for Algeria with live wilaya and commune delivery fees, and order and product sync with your Tassyir account."
 msgstr ""
 
 #. Author of the plugin
@@ -733,7 +733,7 @@ msgid "Once connected, this plugin sends to your Tassyir store:"
 msgstr ""
 
 #: includes/Admin/Settings_Page.php:443
-msgid "Orders: every new order, kept in a queue and retried until Tassyir confirms it."
+msgid "Orders: every new order, kept in a queue and retried for up to 3 days if Tassyir cannot be reached."
 msgstr ""
 
 #: includes/Admin/Settings_Page.php:444
@@ -965,7 +965,7 @@ msgid "Tassyir COD form: choose a product (or place the block on a product page)
 msgstr ""
 
 #: tassyir-for-woocommerce.php:39
-msgid "Tassyir for WooCommerce is incomplete (missing vendor files). Please reinstall it from the zip downloaded from your Tassyir dashboard."
+msgid "Tassyir for WooCommerce is incomplete (missing vendor files). Please delete it and install it again."
 msgstr ""
 
 #: assets/blocks/cod-form/editor.js:28

@@ -440,7 +440,7 @@ final class Settings_Page {
 		echo '<h3 class="tassyir-subhead">' . esc_html__( 'Once connected, this plugin sends to your Tassyir store:', 'tassyir-for-woocommerce' ) . '</h3>';
 		echo '<ul class="tassyir-sends">';
 		$shared = array(
-			'cart'  => __( 'Orders: every new order, kept in a queue and retried until Tassyir confirms it.', 'tassyir-for-woocommerce' ),
+			'cart'  => __( 'Orders: every new order, kept in a queue and retried for up to 3 days if Tassyir cannot be reached.', 'tassyir-for-woocommerce' ),
 			'box'   => __( 'Products: names, prices, SKUs, variations and product photos, so Tassyir can create them.', 'tassyir-for-woocommerce' ),
 			'clock' => __( 'Store health: plugin, WordPress and WooCommerce versions, and the queue size.', 'tassyir-for-woocommerce' ),
 		);

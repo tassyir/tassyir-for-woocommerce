@@ -26,6 +26,7 @@ final class Order_Creator {
 	const META_DEVICE_ID     = '_tassyir_device_id';
 	const META_CLIENT_IP     = '_tassyir_client_ip';
 	const META_SUBMISSION_ID = '_tassyir_submission_id';
+	const META_RETRY_HASH    = '_tassyir_retry_hash';
 	const META_VERDICT       = '_tassyir_verdict';
 	const META_PHONE2        = '_tassyir_phone2';
 	const META_CUSTOM_FIELDS = '_tassyir_custom_fields';
@@ -87,6 +88,7 @@ final class Order_Creator {
 		$order->update_meta_data( self::META_DEVICE_ID, (string) ( $submission['deviceId'] ?? '' ) );
 		$order->update_meta_data( self::META_CLIENT_IP, (string) $context['ip'] );
 		$order->update_meta_data( self::META_SUBMISSION_ID, (string) $submission['submissionId'] );
+		$order->update_meta_data( self::META_RETRY_HASH, (string) ( $submission['retryHash'] ?? '' ) );
 		$order->update_meta_data( self::META_VERDICT, (string) ( $answer['verdict'] ?? 'allow' ) );
 		if ( '' !== (string) ( $submission['phone2'] ?? '' ) ) {
 			$order->update_meta_data( self::META_PHONE2, (string) $submission['phone2'] );

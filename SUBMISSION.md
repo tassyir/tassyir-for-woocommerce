@@ -47,11 +47,11 @@ until translate.wordpress.org has language packs for the plugin. See step 6.
 - The first automated email arrives within minutes. A human review follows, typically in **1–3
   weeks** (the add page shows how many plugins are waiting).
 - The reviewer writes from `plugins@wordpress.org`. **Reply to that same email thread**, and
-  within **7 days**. A submission without an answer is eventually closed and has to be submitted
-  again. Answer even if it is only "we are working on it".
+  within **90 days** (their review email of 2026-12-29), or the submission is closed. Upload the
+  corrected zip first, then reply. Keep the reply short and do not list the changes.
 - If they ask for changes, fix them here, rebuild with `bin/build.sh --wporg`, and send the new
-  zip the way the email says (usually uploaded from the same add page). Keep the version number
-  unchanged until approval.
+  zip the way the email says (usually uploaded from the same add page). Raise the
+  version when the fix also has to reach the sites on the self-hosted build.
 - Points they often ask about, already handled here:
   - External services are disclosed in the readme, with the terms and privacy links.
   - No echoed `<script>` or `<style>`: the scripts and styles are enqueued files under `assets/`.

@@ -30,7 +30,8 @@ final class CodFormTest extends Integration_TestCase {
 		parent::set_up();
 		$_SERVER['REMOTE_ADDR']          = '203.0.113.7';
 		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9, 10.0.0.1';
-		$_SERVER['HTTP_USER_AGENT']      = 'PHPUnit browser';
+		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+		$_SERVER['HTTP_USER_AGENT'] = 'PHPUnit browser';
 		delete_option( Settings::OPTION );
 		$this->delete_rate_limits();
 		$this->mixer = $this->product( 'Mixeur plongeant' );
@@ -39,7 +40,7 @@ final class CodFormTest extends Integration_TestCase {
 	}
 
 	public function tear_down(): void {
-		unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_USER_AGENT'] );
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_USER_AGENT'] );
 		$this->delete_rate_limits();
 		parent::tear_down();
 	}
@@ -94,6 +95,7 @@ final class CodFormTest extends Integration_TestCase {
 				'stopdesk'         => false,
 				'submissionId'     => 'sub-' . wp_generate_password( 12, false ),
 				'deviceId'         => 'device-1234-abcd',
+				'retryToken'       => str_repeat( 'a1', 32 ),
 				'items'            => array(
 					array(
 						'wooProductId' => $this->mixer->get_id(),
@@ -477,6 +479,62 @@ final class CodFormTest extends Integration_TestCase {
 		$this->assertCount( 1, $this->form_orders() );
 	}
 
+	public function test_a_submission_id_alone_never_gives_back_an_order(): void {
+		foreach ( array( 'allow', 'hold' ) as $verdict ) {
+			$this->delete_rate_limits();
+			$body = $this->submission();
+			$this->answer_submit( $verdict );
+			$first = $this->call( 'POST', '/orders', $body )->get_data();
+			$this->assertNotEmpty( $first['redirect'] );
+			$calls = count( $this->requests );
+
+			$without = $body;
+			unset( $without['retryToken'] );
+			foreach ( array( $without, array( 'retryToken' => str_repeat( 'b2', 32 ) ) + $body, array( 'retryToken' => array( 'x' ) ) + $body ) as $stranger ) {
+				$data = $this->call( 'POST', '/orders', $stranger )->get_data();
+				$this->assertSame(
+					array(
+						'success'       => true,
+						'orderId'       => '',
+						'total'         => null,
+						'shippingPrice' => null,
+						'freeShipping'  => false,
+						'eventId'       => '',
+						'priceChanged'  => false,
+						'rejectedCodes' => array(),
+						'redirect'      => null,
+						'duplicate'     => true,
+					),
+					$data,
+					$verdict
+				);
+			}
+			$this->assertCount( $calls, $this->requests, 'Tassyir is not asked again' );
+			$this->assertSame( $first['redirect'], $this->call( 'POST', '/orders', $body )->get_data()['redirect'], 'the same browser still gets its order' );
+		}
+		$this->assertCount( 1, $this->form_orders() );
+		$this->assertStringNotContainsString( str_repeat( 'a1', 32 ), (string) wp_json_encode( $this->requests ), 'the token never leaves the site' );
+		$this->assertSame( hash( 'sha256', str_repeat( 'a1', 32 ) ), $this->form_orders()[0]->get_meta( Order_Creator::META_RETRY_HASH ) );
+	}
+
+	public function test_an_order_placed_without_a_token_is_never_given_back(): void {
+		$body = $this->submission();
+		unset( $body['retryToken'] );
+		$this->answer_submit( 'allow' );
+		$this->assertNotEmpty( $this->call( 'POST', '/orders', $body )->get_data()['redirect'], 'a page cached before the update still orders' );
+		$this->assertNull( $this->call( 'POST', '/orders', $body )->get_data()['redirect'] );
+		$this->assertCount( 1, $this->form_orders() );
+	}
+
+	public function test_product_fields_are_asked_once_a_minute(): void {
+		$this->answer( 200, array( 'fields' => array() ) );
+		$this->call( 'GET', '/product-fields', array( 'product' => $this->mixer->get_id() ) );
+		$calls = count( $this->requests );
+		$again = $this->call( 'GET', '/product-fields', array( 'product' => $this->mixer->get_id() ) );
+		$this->assertSame( array( 'fields' => array() ), $again->get_data() );
+		$this->assertCount( $calls, $this->requests );
+	}
+
 	public function test_honeypot_bad_nonce_rate_limit_and_bad_input_stop_before_tassyir(): void {
 		$response = $this->call( 'POST', '/orders', $this->submission( array( 'website' => 'http://spam.example' ) ) );
 		$this->assertSame( 400, $response->get_status(), 'honeypot' );
@@ -506,16 +564,68 @@ final class CodFormTest extends Integration_TestCase {
 
 		$this->assertSame( array(), $this->requests, 'Tassyir never asked' );
 
-		for ( $i = 0; $i < Request_Guard::LIMITS['orders'][0]; $i++ ) {
-			Request_Guard::allow( 'orders' );
-		}
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'] );
+		$this->delete_rate_limits();
+		$this->use_up_orders( Request_Guard::LIMITS['orders'][0] );
 		$response = $this->call( 'POST', '/orders', $this->submission() );
 		$this->assertSame( 429, $response->get_status() );
 		$this->assertSame( array(), $this->requests );
 		$this->assertSame( array(), $this->form_orders() );
 
-		// Another customer behind the same proxy address has its own bucket.
-		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.44';
+		// Another customer has their own count.
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.8';
+		$this->assertTrue( Request_Guard::allow( 'orders' ) );
+	}
+
+	/**
+	 * Order hits that must all be allowed.
+	 *
+	 * @param int           $times  How many.
+	 * @param callable|null $before Called with the hit's index first.
+	 */
+	private function use_up_orders( int $times, ?callable $before = null ): void {
+		for ( $i = 0; $i < $times; $i++ ) {
+			if ( null !== $before ) {
+				$before( $i );
+			}
+			$this->assertTrue( Request_Guard::allow( 'orders' ), "hit $i" );
+		}
+	}
+
+	public function test_changing_headers_never_starts_a_fresh_limit(): void {
+		$max    = Request_Guard::LIMITS['orders'][0];
+		$invent = static function ( int $i ): void {
+			$_SERVER['HTTP_X_FORWARDED_FOR']  = '198.51.' . intdiv( $i, 250 ) . '.' . ( $i % 250 + 1 );
+			$_SERVER['HTTP_CF_CONNECTING_IP'] = '192.0.2.' . ( $i % 250 + 1 );
+		};
+
+		// A visitor connecting directly: every invented address counts on the one that connected.
+		$this->use_up_orders( $max * Request_Guard::PROXY_FACTOR, $invent );
+		$invent( 9999 );
+		$this->assertFalse( Request_Guard::allow( 'orders' ) );
+
+		// Behind a proxy on the server's own network, the address the proxy added counts, not the
+		// ones the visitor wrote before it.
+		unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+		$add                    = static function ( int $i ): void {
+			$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.' . ( $i + 1 ) . ', 41.96.1.2';
+		};
+		$this->use_up_orders( $max, $add );
+		$add( 100 );
+		$this->assertFalse( Request_Guard::allow( 'orders' ) );
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '41.96.1.3';
+		$this->assertTrue( Request_Guard::allow( 'orders' ), 'another customer of the same proxy' );
+	}
+
+	public function test_customers_behind_cloudflare_are_counted_apart(): void {
+		$_SERVER['REMOTE_ADDR']           = '162.158.10.20';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '41.96.1.2';
+		$this->use_up_orders( Request_Guard::LIMITS['orders'][0] );
+		$this->assertFalse( Request_Guard::allow( 'orders' ) );
+		$_SERVER['REMOTE_ADDR'] = '172.71.3.4';
+		$this->assertFalse( Request_Guard::allow( 'orders' ), 'the same customer through another Cloudflare address' );
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '41.96.1.3';
 		$this->assertTrue( Request_Guard::allow( 'orders' ) );
 	}
 

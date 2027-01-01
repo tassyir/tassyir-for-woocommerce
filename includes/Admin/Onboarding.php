@@ -111,12 +111,11 @@ final class Onboarding {
 		if ( get_user_meta( get_current_user_id(), self::DISMISSED_META, true ) ) {
 			return false;
 		}
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return ! ( $screen instanceof \WP_Screen && false !== strpos( $screen->id, Settings_Page::SLUG ) );
+		return Screens::shows_notices() && ! Screens::is_settings_page();
 	}
 
 	/**
-	 * The "Connect to Tassyir" notice on every other admin screen.
+	 * The "Connect to Tassyir" notice (Dashboard, Plugins and WooCommerce screens).
 	 */
 	public function render_notice(): void {
 		if ( ! $this->notice_visible() ) {

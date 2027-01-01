@@ -64,25 +64,40 @@ final class Rest {
 	 * Registers the routes.
 	 */
 	public function register_routes(): void {
-		$public = '__return_true';
-		$nonce  = array( self::class, 'check_nonce' );
-		$routes = array(
-			'/config'         => array( \WP_REST_Server::READABLE, 'config', $public ),
-			'/towns'          => array( \WP_REST_Server::READABLE, 'towns', $public ),
-			'/product-fields' => array( \WP_REST_Server::READABLE, 'product_fields', $public ),
-			'/nonce'          => array( \WP_REST_Server::READABLE, 'nonce', $public ),
-			'/quote'          => array( \WP_REST_Server::CREATABLE, 'quote', $nonce ),
-			'/upload'         => array( \WP_REST_Server::CREATABLE, 'upload', $nonce ),
-			'/orders'         => array( \WP_REST_Server::CREATABLE, 'orders', $nonce ),
+		// Public on purpose: what the order form shows every visitor (delivery fees, communes, a
+		// published product's options) and the nonce the routes below need.
+		$readable = array(
+			'/config'         => 'config',
+			'/towns'          => 'towns',
+			'/product-fields' => 'product_fields',
+			'/nonce'          => 'nonce',
 		);
-		foreach ( $routes as $route => $spec ) {
+		foreach ( $readable as $route => $method ) {
 			register_rest_route(
 				self::NAMESPACE_V1,
 				$route,
 				array(
-					'methods'             => $spec[0],
-					'callback'            => array( $this, $spec[1] ),
-					'permission_callback' => $spec[2],
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( $this, $method ),
+					'permission_callback' => '__return_true',
+				)
+			);
+		}
+		// A guest places an order, so there is no user to check: a nonce, then a rate limit. None
+		// of them reads an order back (see is_same_browser()).
+		$creatable = array(
+			'/quote'  => 'quote',
+			'/upload' => 'upload',
+			'/orders' => 'orders',
+		);
+		foreach ( $creatable as $route => $method ) {
+			register_rest_route(
+				self::NAMESPACE_V1,
+				$route,
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, $method ),
+					'permission_callback' => array( self::class, 'check_nonce' ),
 				)
 			);
 		}
@@ -254,11 +269,17 @@ final class Rest {
 
 		$existing = Order_Creator::find_existing( (string) $submission['submissionId'] );
 		if ( $existing instanceof \WC_Order ) {
+			if ( ! self::is_same_browser( $submission, (string) $existing->get_meta( Order_Creator::META_RETRY_HASH ) ) ) {
+				return self::respond( self::already_received() );
+			}
 			return self::respond( self::success( $existing, array(), $settings ) + array( 'duplicate' => true ) );
 		}
 		$receipt = Receipt::find_by_submission( (string) $submission['submissionId'] );
 		$held    = null === $receipt ? null : Receipt::order( $receipt );
 		if ( null !== $receipt && null !== $held ) {
+			if ( ! self::is_same_browser( $submission, (string) ( $receipt['retryHash'] ?? '' ) ) ) {
+				return self::respond( self::already_received() );
+			}
 			return self::respond( self::success( $held, (array) $receipt['answer'], $settings, $receipt ) + array( 'duplicate' => true ) );
 		}
 
@@ -307,6 +328,39 @@ final class Rest {
 		// only asks Action Scheduler to run it in its own request right after this one.
 		Queue::run_soon();
 		return self::respond( self::success( $order, $answer, $settings ) );
+	}
+
+	/**
+	 * Whether a repeated submission comes from the browser that sent the first one: only that
+	 * browser knows the random token it sent along, of which the order keeps a hash. The
+	 * submission id alone proves nothing, the sender chooses it.
+	 *
+	 * @param array<string, mixed> $submission From clean_submission().
+	 * @param string               $hash       Hash kept with the first submission ('' for none).
+	 */
+	private static function is_same_browser( array $submission, string $hash ): bool {
+		return '' !== $hash && '' !== $submission['retryHash'] && hash_equals( $hash, (string) $submission['retryHash'] );
+	}
+
+	/**
+	 * The answer to a repeated submission id without the first one's token: received, and nothing
+	 * about the order (no number, total, link or event id). The form shows its own thank-you panel.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function already_received(): array {
+		return array(
+			'success'       => true,
+			'orderId'       => '',
+			'total'         => null,
+			'shippingPrice' => null,
+			'freeShipping'  => false,
+			'eventId'       => '',
+			'priceChanged'  => false,
+			'rejectedCodes' => array(),
+			'redirect'      => null,
+			'duplicate'     => true,
+		);
 	}
 
 	/**
@@ -406,6 +460,7 @@ final class Rest {
 			}
 		}
 		$device = (string) ( $params['deviceId'] ?? '' );
+		$retry  = isset( $params['retryToken'] ) && is_string( $params['retryToken'] ) ? $params['retryToken'] : '';
 
 		$out   = array(
 			'name'             => $name,
@@ -421,6 +476,8 @@ final class Rest {
 			'customFields'     => $custom,
 			'customFieldRules' => ! empty( $params['customFieldRules'] ),
 			'deviceId'         => preg_match( '/^[A-Za-z0-9_-]{8,64}$/', $device ) ? $device : '',
+			// Never sent to Tassyir (submit_body() lists what is).
+			'retryHash'        => preg_match( '/^[a-f0-9]{64}$/', $retry ) ? hash( 'sha256', $retry ) : '',
 		);
 		$token = self::text( $params['quoteToken'] ?? '', 2000 );
 		if ( '' !== $token ) {

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:          Tassyir for WooCommerce
- * Description:          Send WooCommerce orders and products to Tassyir, with a cash-on-delivery order form. Every order is queued and retried until Tassyir confirms it.
- * Version:              1.0.2
+ * Description:          Cash-on-delivery order form for Algeria with live wilaya and commune delivery fees, and order and product sync with your Tassyir account.
+ * Version:              1.0.3
  * Requires at least:    6.2
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
@@ -13,14 +13,14 @@
  * Text Domain:          tassyir-for-woocommerce
  * Domain Path:          /languages
  * WC requires at least: 8.0
- * WC tested up to:      11.2
+ * WC tested up to:      11.4
  *
  * @package Tassyir\WooCommerce
  */
 
 defined( 'ABSPATH' ) || exit; // Never run when the file is opened directly.
 
-define( 'TASSYIR_WC_VERSION', '1.0.2' );
+define( 'TASSYIR_WC_VERSION', '1.0.3' );
 define( 'TASSYIR_WC_FILE', __FILE__ );
 define( 'TASSYIR_WC_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -35,8 +35,12 @@ if ( ! is_readable( TASSYIR_WC_DIR . 'vendor/autoload.php' ) ) {
 	add_action(
 		'admin_notices',
 		static function () {
-			echo '<div class="notice notice-error"><p>';
-			echo esc_html__( 'Tassyir for WooCommerce is incomplete (missing vendor files). Please reinstall it from the zip downloaded from your Tassyir dashboard.', 'tassyir-for-woocommerce' );
+			$screen = get_current_screen();
+			if ( ! current_user_can( 'activate_plugins' ) || ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
+				return;
+			}
+			echo '<div class="notice notice-error is-dismissible"><p>';
+			echo esc_html__( 'Tassyir for WooCommerce is incomplete (missing vendor files). Please delete it and install it again.', 'tassyir-for-woocommerce' );
 			echo '</p></div>';
 		}
 	);

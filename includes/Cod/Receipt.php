@@ -54,7 +54,7 @@ final class Receipt {
 	 * @param array<string, mixed> $submission Checked submission (Rest::clean_submission()).
 	 * @param array<string, mixed> $answer     Tassyir's submit answer.
 	 * @param string               $lang       Form language.
-	 * @return array<string, mixed> The receipt (number, key, created, lang, submission, answer).
+	 * @return array<string, mixed> The receipt (number, key, created, lang, retryHash, submission, answer).
 	 */
 	public static function create( array $submission, array $answer, string $lang ): array {
 		$keep    = array_flip( array( 'name', 'phone', 'address', 'note', 'provinceCode', 'townOns', 'stopdesk', 'items', 'submissionId' ) );
@@ -63,6 +63,7 @@ final class Receipt {
 			'key'        => 'wc_order_' . wp_generate_password( 13, false ), // WooCommerce's order key shape.
 			'created'    => time(),
 			'lang'       => $lang,
+			'retryHash'  => (string) ( $submission['retryHash'] ?? '' ),
 			'submission' => array_intersect_key( $submission, $keep ),
 			'answer'     => array_intersect_key( $answer, array_flip( array( 'lines', 'shippingPrice', 'freeShipping', 'total', 'destination', 'phone', 'priceChanged', 'rejectedCodes' ) ) ),
 		);

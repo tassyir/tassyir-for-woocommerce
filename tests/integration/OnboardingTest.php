@@ -7,6 +7,7 @@
 
 namespace Tassyir\WooCommerce\Tests\Integration;
 
+use Tassyir\WooCommerce\Admin\Notices;
 use Tassyir\WooCommerce\Admin\Onboarding;
 use Tassyir\WooCommerce\Connection;
 use Tassyir\WooCommerce\Plugin;
@@ -88,6 +89,14 @@ final class OnboardingTest extends Integration_TestCase {
 
 		set_current_screen( 'woocommerce_page_tassyir' );
 		$this->assertFalse( $this->onboarding->notice_visible(), 'not on the Tassyir page itself' );
+		foreach ( array( 'edit-post', 'upload', 'users', 'options-general', 'edit-page' ) as $elsewhere ) {
+			set_current_screen( $elsewhere );
+			$this->assertFalse( $this->onboarding->notice_visible(), "not on $elsewhere" );
+		}
+		foreach ( array( 'plugins', 'edit-shop_order', 'woocommerce_page_wc-orders', 'edit-product' ) as $ours ) {
+			set_current_screen( $ours );
+			$this->assertTrue( $this->onboarding->notice_visible(), "on $ours" );
+		}
 		set_current_screen( 'dashboard' );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
@@ -97,6 +106,30 @@ final class OnboardingTest extends Integration_TestCase {
 		wp_set_current_user( $admin );
 		$this->connect();
 		$this->assertFalse( $this->onboarding->notice_visible(), 'hidden once connected' );
+	}
+
+	public function test_connection_problems_show_on_shop_screens_only_and_can_be_closed(): void {
+		$this->connect();
+		$connection = new Connection();
+		$connection->set( array( 'problem' => Connection::PROBLEM_RECONNECT ) );
+		$notices = new Notices( $connection );
+		foreach ( array(
+			'dashboard'       => true,
+			'edit-shop_order' => true,
+			'edit-post'       => false,
+			'users'           => false,
+		) as $screen => $shown ) {
+			set_current_screen( $screen );
+			ob_start();
+			$notices->render();
+			$html   = (string) ob_get_clean();
+			$errors = substr_count( $html, 'notice-error is-dismissible' );
+			$this->assertSame( $shown ? 1 : 0, $errors, $screen );
+			ob_start();
+			Notices::woocommerce_missing();
+			$missing = (string) ob_get_clean();
+			$this->assertSame( $shown ? 1 : 0, substr_count( $missing, 'notice-error is-dismissible' ), $screen );
+		}
 	}
 
 	public function test_notice_script_is_a_file_enqueued_only_with_the_notice(): void {

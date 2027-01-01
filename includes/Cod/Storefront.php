@@ -35,6 +35,12 @@ final class Storefront {
 	const CACHE_TTL = 10 * MINUTE_IN_SECONDS;
 
 	/**
+	 * A product's fields and offer are cached this long (seconds): the route is public, so a
+	 * visitor reloading it must not become a request to Tassyir each time.
+	 */
+	const FIELDS_TTL = MINUTE_IN_SECONDS;
+
+	/**
 	 * Transient prefix of the cached answers.
 	 */
 	const CACHE_PREFIX = 'tassyir_sf_';
@@ -82,18 +88,20 @@ final class Storefront {
 
 	/**
 	 * Custom fields and quantity offer of a WooCommerce product (Tassyir finds its product
-	 * through Phase 1's product link). Not cached here: Tassyir caches it, and it changes
-	 * whenever the merchant edits the product's offer.
+	 * through Phase 1's product link). Cached one minute only: it changes whenever the merchant
+	 * edits the product's offer (the price of an order is always Tassyir's own).
 	 *
 	 * @param int $woo_product_id WooCommerce product id.
 	 */
 	public function product_fields( int $woo_product_id ): Api_Response {
-		return $this->api->post(
+		return $this->cached(
+			'fields_' . $woo_product_id,
 			self::PATH_FIELDS,
 			array(
 				'wooProductId' => $woo_product_id,
 				'rules'        => true,
-			)
+			),
+			self::FIELDS_TTL
 		);
 	}
 
@@ -129,14 +137,15 @@ final class Storefront {
 	}
 
 	/**
-	 * A cached POST: successful answers are kept CACHE_TTL, keyed by connection (a reconnect
+	 * A cached POST: successful answers are kept for the given time, keyed by connection (a reconnect
 	 * starts with an empty cache).
 	 *
 	 * @param string $key  Cache key part.
 	 * @param string $path Request path.
 	 * @param mixed  $body Request body.
+	 * @param int    $ttl  Seconds to keep a successful answer.
 	 */
-	private function cached( string $key, string $path, $body ): Api_Response {
+	private function cached( string $key, string $path, $body, int $ttl = self::CACHE_TTL ): Api_Response {
 		$transient = self::CACHE_PREFIX . md5( $this->connection->id() . '|' . $key );
 		$hit       = get_transient( $transient );
 		if ( is_array( $hit ) ) {
@@ -144,7 +153,7 @@ final class Storefront {
 		}
 		$response = $this->api->post( $path, $body );
 		if ( $response->ok() ) {
-			set_transient( $transient, $response->body, self::CACHE_TTL );
+			set_transient( $transient, $response->body, $ttl );
 		}
 		return $response;
 	}

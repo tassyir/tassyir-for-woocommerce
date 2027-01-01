@@ -2,21 +2,23 @@
 Contributors: tassyir
 Tags: woocommerce, cod, cash on delivery, algeria, order form
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 8.0
-WC tested up to: 11.2
-Stable tag: 1.0.2
+WC tested up to: 11.4
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send WooCommerce orders and products to Tassyir, with a cash-on-delivery order form. Every order is queued and retried until Tassyir confirms it.
+Cash-on-delivery order form for Algeria with live wilaya and commune delivery fees, and order and product sync with your Tassyir account.
 
 == Description ==
 
-Tassyir manages orders, confirmation and delivery for online shops. This plugin connects your WooCommerce store to your Tassyir store in one click:
+Made for shops that sell in Algeria with cash on delivery. The order form knows the 58 wilayas and the communes your own carrier serves, offers home or stop-desk delivery, shows your live delivery fee before the customer orders, and speaks Arabic, French and English.
 
-* **Orders**: every new order (classic checkout, block checkout, orders created in wp-admin or by other plugins) is sent to Tassyir. Orders wait in a local queue and are retried automatically (after 1 minute, 5 minutes, 15 minutes, 1 hour, then every 6 hours for 3 days) until Tassyir confirms them, so an order is never lost when the network or Tassyir is briefly unavailable.
+It works with **Tassyir**, which manages orders, confirmation and delivery for online shops, and needs a Tassyir account. The plugin connects your WooCommerce store to your Tassyir store in one click:
+
+* **Orders**: every new order (classic checkout, block checkout, orders created in wp-admin or by other plugins) is sent to Tassyir. Orders wait in a local queue and are retried automatically for up to 3 days when the network or Tassyir is unavailable (after 1 minute, 5 minutes, 15 minutes, 1 hour, then every 6 hours). An order still not sent after 3 days is marked "Failed", stays in WooCommerce, and can be sent again from the orders list.
 * **Products**: new and edited products, with their variations and photos, so Tassyir can create them. Existing Tassyir products are never overwritten.
 * **Health**: a periodic status check tells Tassyir that the plugin works and lets it ask for orders it is missing.
 * **Cash-on-delivery order form** (optional): a one-page COD form on product pages, or anywhere with the "Tassyir COD form" block or the `[tassyir_cod_form]` shortcode (also in Elementor's shortcode widget). The customer gives a name and phone, picks the wilaya and the commune (only the communes the shop's carrier serves), home or desk delivery (desk only where the carrier has one), and a quantity or one of the shop's quantity offers; the total updates with Tassyir's live delivery fees. Arabic by default (right to left), French and English, in the shop's colours. Tassyir checks each order for spam before it exists; the form then creates a normal WooCommerce order (stock, emails and reports keep working), sent to Tassyir like any other.
@@ -93,6 +95,12 @@ Both the classic checkout and the block checkout, with or without WooCommerce's 
 7. The form filled in: commune with a desk, desk delivery, live total with Tassyir's delivery fee.
 
 == Changelog ==
+
+= 1.0.3 =
+* Security: a repeated submission of the COD form gives back an order's number and link only to the browser that placed it.
+* Security: the COD form's request limits no longer change with forwarded headers a visitor can write.
+* Notices appear only on the Dashboard, Plugins and WooCommerce screens, and can all be closed.
+* Tested with WordPress 7.2 and WooCommerce 11.4.
 
 = 1.0.2 =
 * The COD form now sends the campaign the visitor arrived with (UTM parameters, campaign and ad ids, the ad network), kept in their browser for 30 days, so orders are attributed in Tassyir. Click ids are never stored or sent.

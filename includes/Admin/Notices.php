@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin notices shown on every wp-admin screen to shop managers.
+ * Admin notices for shop managers, on the screens Screens::shows_notices() names.
  *
  * @package Tassyir\WooCommerce
  */
@@ -43,10 +43,10 @@ final class Notices {
 	 * Shown instead of everything else when WooCommerce (≥ 8.0) is not active.
 	 */
 	public static function woocommerce_missing(): void {
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'activate_plugins' ) || ! Screens::shows_notices() ) {
 			return;
 		}
-		echo '<div class="notice notice-error"><p>';
+		echo '<div class="notice notice-error is-dismissible"><p>';
 		echo esc_html__( 'Tassyir for WooCommerce needs WooCommerce 8.0 or newer. Please install and activate WooCommerce; until then the plugin does nothing.', 'tassyir-for-woocommerce' );
 		echo '</p></div>';
 	}
@@ -55,7 +55,7 @@ final class Notices {
 	 * Connection problems and leftover manual webhooks.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( 'manage_woocommerce' ) || ! $this->connection->is_connected() ) {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! $this->connection->is_connected() || ! Screens::shows_notices() ) {
 			return;
 		}
 		$settings_url = admin_url( 'admin.php?page=tassyir' );
@@ -75,7 +75,7 @@ final class Notices {
 
 		if ( '' !== $message ) {
 			printf(
-				'<div class="notice notice-error"><p>%s <a href="%s">%s</a></p></div>',
+				'<div class="notice notice-error is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
 				esc_html( $message ),
 				esc_url( $settings_url ),
 				esc_html__( 'Open Tassyir settings', 'tassyir-for-woocommerce' )
@@ -83,9 +83,9 @@ final class Notices {
 		}
 
 		$webhooks = (int) $this->connection->get( 'manualWebhooksLeft', 0 );
-		if ( $webhooks > 0 && ! self::on_settings_page() ) {
+		if ( $webhooks > 0 && ! Screens::is_settings_page() ) {
 			printf(
-				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+				'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
 				esc_html(
 					sprintf(
 						/* translators: %d: number of webhooks. */
@@ -97,13 +97,5 @@ final class Notices {
 				esc_html__( 'Review and delete them', 'tassyir-for-woocommerce' )
 			);
 		}
-	}
-
-	/**
-	 * Whether the current screen is our settings page (it shows its own webhook box).
-	 */
-	private static function on_settings_page(): bool {
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $screen instanceof \WP_Screen && false !== strpos( $screen->id, 'tassyir' );
 	}
 }
